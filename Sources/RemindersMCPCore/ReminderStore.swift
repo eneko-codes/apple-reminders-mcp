@@ -1,0 +1,49 @@
+import Foundation
+
+/// The seam between the tool layer and EventKit.
+///
+/// Everything above this protocol is exercised by the tests against an in-memory double;
+/// everything below it can only be verified against real reminders. Keeping the boundary
+/// this thin is what makes the untested surface small enough to check by hand — and it is
+/// what lets the suite run without ever opening the owner's reminders.
+public protocol ReminderStore: Sendable {
+    func authorization() -> ReminderAuthorization
+
+    @discardableResult
+    func requestAccess() async -> ReminderAuthorization
+
+    /// Every reminder list, in no particular order: the tool sorts them.
+    func lists() async throws -> [ListInfo]
+
+    /// Every match, in no particular order: the tool sorts and pages them, so that one
+    /// order, stated to the caller, governs every page. EventKit hands back the whole
+    /// matching set in one callback regardless, so there is nothing to gain by paging here.
+    ///
+    /// `dueFrom` is included and `dueTo` is excluded: the tool passes the first instant
+    /// after what the caller wrote. Reminders with no due date fall outside any window by
+    /// definition, so they are excluded whenever either bound is given.
+    func search(
+        query: String?, listTitles: [String], status: CompletionFilter,
+        dueFrom: Date?, dueTo: Date?
+    ) async throws -> [ReminderSummary]
+
+    func fetch(id: String) async throws -> ReminderDetail?
+
+    /// Adds a reminder to the list the draft names.
+    ///
+    /// The draft carries the account as well as the title: resolving by title alone would
+    /// file the reminder into whichever same-named list EventKit enumerated first, and
+    /// nothing about the result would show it went to the wrong one. The tool layer
+    /// refuses an ambiguous title before it reaches here; passing the pair keeps the
+    /// store's own resolution deterministic rather than relying on that.
+    func create(_ draft: ReminderDraft) async throws -> ReminderDetail
+    func update(id: String, changes: ReminderChanges) async throws -> ReminderDetail
+
+    /// Ticking a reminder off, or putting it back. Separate from `update` because it is
+    /// the one write this server allows against a completed reminder.
+    func setCompleted(id: String, completed: Bool) async throws -> ReminderDetail
+
+    /// Returns the reminder as it was immediately before removal, so the caller can
+    /// describe precisely what disappeared.
+    func delete(id: String) async throws -> ReminderDetail
+}
