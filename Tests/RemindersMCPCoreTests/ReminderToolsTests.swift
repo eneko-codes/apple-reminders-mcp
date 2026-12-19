@@ -846,7 +846,7 @@ struct NamesAndLogTests {
         let tools = ReminderTools(store: FakeReminderStore(), calendar: Fixtures.calendar)
         let handler = RemindersMCPServer.handler(tools: tools, log: { line in lines.withLock { $0.append(line) } })
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"reminders_delete_reminder","arguments":{"calendarItemIdentifier":"rem-water","expected_name":"Water the plants","confirm":true}}}"#)
+            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"reminders_delete_reminder","arguments":{"calendarItemIdentifier":"rem-water","expected_name":"Water the plants","confirm":true}}}"#)
         let written = lines.withLock { $0 }
         #expect(written.count == 2)
         let first = try #require(written.first)
