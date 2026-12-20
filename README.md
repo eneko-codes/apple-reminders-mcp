@@ -10,22 +10,23 @@ Not affiliated with or endorsed by Apple Inc.
 
 | Tool | What it does |
 |---|---|
-| `reminders_status` | Checks whether this server may reach Reminders, without asking macOS. Reads nothing. |
-| `reminders_list_sources` | Lists every EKSource, the accounts that hold calendars, delegated ones included. |
-| `reminders_refresh_sources` | Starts a synchronisation: asks every account that holds calendars to pull new data from its server, with EKEventStore.refreshSourcesIfNecessary. EventKit decides whether one is necessary, and it finishes after the call returns, so reminders and calendars read afterwards can differ from those read before. The call itself creates, changes and deletes nothing. |
-| `reminders_list_calendars` | Lists every EKCalendar that holds reminders, what Reminders.app calls a list. |
-| `reminders_create_calendar` | Creates a calendar for reminders in a source, with EKCalendar(for: .reminder) and EKEventStore.saveCalendar. A calendar's source is fixed at creation, and some sources do not allow calendars to be added: EventKit refuses then. The account syncs the new calendar to every device; reminders_delete_calendar undoes it. |
-| `reminders_update_calendar` | Changes a calendar's title or color, with EKEventStore.saveCalendar. EventKit refuses a calendar that isImmutable. The previous values are overwritten and this server cannot restore them; the account syncs the change to every device. |
-| `reminders_delete_calendar` | Permanently removes a calendar and every reminder in it, with EKEventStore.removeCalendar. It cannot be undone, and the account syncs the removal to every device. EventKit refuses a calendar that isImmutable, and some sources do not allow calendars to be removed. A calendar whose allowedEntityTypes holds event as well as reminder is a mixed one: without access to Calendar EventKit removes only its reminders and keeps the calendar, and the result says so. |
-| `reminders_search_reminders` | Finds reminders with one of EventKit's three predicates: predicateForReminders (every reminder), predicateForIncompleteReminders (those not completed, filtered by due date) and predicateForCompletedReminders (those completed, filtered by completion date). A recurring reminder is read as its first incomplete occurrence. |
-| `reminders_get_reminder` | Reads one EKReminder by calendarItemIdentifier, or by calendarItemExternalIdentifier, the server's own identifier, which is the same on every device. For a recurring set it reads the first incomplete reminder. |
-| `reminders_create_reminder` | Saves a new EKReminder, repeating when it has recurrenceRules, which need a dueDateComponents. Date components without hour and minute make a whole-day reminder. Some sources refuse a location or a proximity alarm. The account syncs it to every device; reminders_delete_reminder undoes it. |
-| `reminders_update_reminder` | Changes properties of one EKReminder and saves it, completed or not. A property left out stays as it is. isCompleted completes or reopens it, and calendarIdentifier moves it to another calendar. A recurring reminder needs a dueDateComponents. The previous values are overwritten and this server cannot restore them; the account syncs the change to every device. |
-| `reminders_delete_reminder` | Permanently removes one EKReminder, completed or not. EventKit has no span for reminders, so a repeating reminder is removed whole, with its recurrence. It cannot be undone, the account syncs the removal to every device, and nothing can read the reminder afterwards. |
+| `reminders_status` | Reports whether this server may read and write Reminders. |
+| `reminders_list_sources` | Lists the accounts that hold reminder calendars. |
+| `reminders_refresh_sources` | Asks every account that holds reminder calendars to synchronise with its server. |
+| `reminders_list_calendars` | Lists the calendars that hold reminders, which Reminders calls lists. |
+| `reminders_create_calendar` | Creates a reminder calendar in a source. |
+| `reminders_update_calendar` | Changes the title or color of a reminder calendar. |
+| `reminders_delete_calendar` | Permanently deletes a reminder calendar and every reminder in it. |
+| `reminders_search_reminders` | Searches reminders by predicate, date range, calendar and text. |
+| `reminders_get_reminder` | Reads one reminder with all its properties. |
+| `reminders_create_reminder` | Creates a reminder, with alarms and recurrence if given. |
+| `reminders_update_reminder` | Changes properties of one reminder, including completing or reopening it. |
+| `reminders_delete_reminder` | Permanently deletes one reminder. |
+| `reminders_move_reminder` | Moves one reminder to another calendar. |
 
 The arguments that are not EventKit's own are the paging ones (`limit`, `offset`, `character_offset`, `max_characters`), `confirm`, `expected_name` and one declared exception: `query` in `reminders_search_reminders`. EventKit has no text search, so after the predicate has narrowed, the server keeps the reminders whose title, notes, location or url contain the text, ignoring case and diacritics; paging and totals count the matches.
 
-Each tool is its own permission switch in Claude, so reading, writing and deleting are chosen separately. Deleting a reminder or a calendar requires `confirm=true` and `expected_name`, the title it has now; moving a reminder to another calendar with `reminders_update_reminder` requires `expected_name` too. A title that differs changes nothing and is answered with both titles. A reminder is completed or reopened by `reminders_update_reminder` with `isCompleted`. Every result shows the title of each calendar, source and reminder beside its identifier.
+Each tool is its own permission switch in Claude, so reading, writing and deleting are chosen separately. Deleting a reminder or a calendar requires `confirm=true` and `expected_name`, the title it has now; moving a reminder to another calendar is `reminders_move_reminder`, which requires `expected_name` too, and `reminders_update_reminder` refuses `calendarIdentifier` and names it. A title that differs changes nothing and is answered with both titles. A reminder is completed or reopened by `reminders_update_reminder` with `isCompleted`. Every result shows the title of each calendar, source and reminder beside its identifier.
 
 ## What it can reach
 

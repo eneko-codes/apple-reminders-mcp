@@ -506,26 +506,37 @@ struct ReminderToolsTests {
             #expect(store.updated.first?.changes.completionDate == .set(Fixtures.date(2026, 8, 2, 9, 0)))
         }
 
-        @Test("calendarIdentifier moves a reminder to another calendar")
+        @Test("calendarIdentifier is refused and names the tool that moves a reminder")
+        func moveIsAnotherTool() async {
+            let store = FakeReminderStore()
+            let result = await call(
+                ToolCatalog.updateName,
+                ["calendarItemIdentifier": "rem-water", "calendarIdentifier": "cal-work", "title": "X"], store: store)
+            #expect(result.isError)
+            #expect(result.text.contains(ToolCatalog.moveName))
+            #expect(store.updated.isEmpty)
+        }
+
+        @Test("Moving a reminder needs its present title, and a title that differs changes nothing")
         func move() async {
             let store = FakeReminderStore()
             let move: [String: Value] = ["calendarItemIdentifier": "rem-water", "calendarIdentifier": "cal-work"]
-            let unnamed = await call(ToolCatalog.updateName, move, store: store)
+            let unnamed = await call(ToolCatalog.moveName, move, store: store)
             #expect(unnamed.isError)
-            #expect(unnamed.failure == "ToolError.requiredWith")
+            #expect(unnamed.text.contains("expected_name"))
             let wrong = await call(
-                ToolCatalog.updateName, move.merging(["expected_name": "Gym"]) { _, new in new }, store: store)
+                ToolCatalog.moveName, move.merging(["expected_name": "Gym"]) { _, new in new }, store: store)
             #expect(wrong.failure == "ToolError.nameMismatch")
             #expect(wrong.text.contains("'Water the plants'") && wrong.text.contains("'Gym'"))
             #expect(wrong.objects == [TouchedObject(name: "Water the plants", identifier: "rem-water")])
             #expect(store.updated.isEmpty)
             let result = await call(
-                ToolCatalog.updateName, move.merging(["expected_name": "water the plants"]) { _, new in new },
+                ToolCatalog.moveName, move.merging(["expected_name": "water the plants"]) { _, new in new },
                 store: store)
             #expect((result.json["calendar"] as? [String: Any])?["calendarIdentifier"] as? String == "cal-work")
             #expect(result.json["changedFields"] as? [String] == ["calendarIdentifier"])
             let readOnly = await call(
-                ToolCatalog.updateName,
+                ToolCatalog.moveName,
                 ["calendarItemIdentifier": "rem-water", "calendarIdentifier": "cal-family", "expected_name": "Water the plants"],
                 store: store)
             #expect(readOnly.text.contains("allowsContentModifications false"))
@@ -784,7 +795,7 @@ struct NamesAndLogTests {
             (ToolCatalog.deleteName, ["calendarItemIdentifier": "rem-water", "expected_name": "Water the plants"]),
             (ToolCatalog.deleteName, ["calendarItemIdentifier": "rem-water", "confirm": true]),
             (ToolCatalog.deleteCalendarName, ["calendarIdentifier": "cal-work", "expected_name": "Work"]),
-            (ToolCatalog.updateName, ["calendarItemIdentifier": "rem-water", "calendarIdentifier": "cal-work"]),
+            (ToolCatalog.moveName, ["calendarItemIdentifier": "rem-water", "calendarIdentifier": "cal-work"]),
             (ToolCatalog.searchName, [:]),
             (ToolCatalog.listCalendarsName, ["from_date": "2026-08-01"]),
         ]
@@ -846,7 +857,7 @@ struct NamesAndLogTests {
         let tools = ReminderTools(store: FakeReminderStore(), calendar: Fixtures.calendar)
         let handler = RemindersMCPServer.handler(tools: tools, log: { line in lines.withLock { $0.append(line) } })
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"reminders_delete_reminder","arguments":{"calendarItemIdentifier":"rem-water","expected_name":"Water the plants","confirm":true}}}"#)
+            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"reminders_delete_reminder","arguments":{"calendarItemIdentifier":"rem-water","expected_name":"Water the plants","confirm":true}}}"#)
         let written = lines.withLock { $0 }
         #expect(written.count == 2)
         let first = try #require(written.first)

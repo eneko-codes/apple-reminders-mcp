@@ -16,7 +16,7 @@ The one declared exception to using EventKit alone is `query` in `reminders_sear
 
 ## Architecture
 
-Sizes are constants in `Configuration`; schemas, descriptions, instructions and `reminders_status` quote them by interpolation. `BoundsTests` holds every bound, notice and length; a new listing takes `limit` and `offset` through `Arguments.page` and gets an entry in its `listings`.
+Sizes are constants in `Configuration`; schemas and `reminders_status` quote them by interpolation. `BoundsTests` holds every bound, notice and length; a new listing takes `limit` and `offset` through `Arguments.page` and gets an entry in its `listings`.
 
 `SystemReminderStore` is an actor on a serial queue that creates its `EKEventStore` once and uses it for every call, as the EventKit header recommends; the `fetchReminders` callback only hands back the reminders, and every read of an `EKReminder` happens on that queue. A failed write resets the store.
 
