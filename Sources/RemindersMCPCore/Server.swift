@@ -3,7 +3,7 @@ import Foundation
 public enum RemindersMCPServer {
 
     public static let name = "apple-reminders-mcp"
-    public static let version = "1.0.0"
+    public static let version = "2.0.0"
 
     public static func run(store: any ReminderStore = SystemReminderStore()) async {
         Diagnostics.started(version: version)

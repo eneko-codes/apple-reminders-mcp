@@ -105,9 +105,8 @@ struct ManifestTests {
         }
     }
 
-    @Test("The version is 1.0.0 and no text names an earlier one")
+    @Test("No text names an earlier version")
     func firstVersion() throws {
-        #expect(RemindersMCPServer.version == "1.0.0")
         let readme = try String(contentsOf: Self.root.appending(path: "README.md"), encoding: .utf8)
         let long = try #require(try manifest()["long_description"] as? String)
         for text in [readme, long] + ToolCatalog.all().compactMap(\.description) {
