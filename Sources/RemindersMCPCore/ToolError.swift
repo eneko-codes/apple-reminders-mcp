@@ -23,7 +23,6 @@ public enum ReminderAuthorization: Sendable, Equatable {
 public enum ToolError: Error, Equatable {
     case notAuthorized(ReminderAuthorization)
     case missingArgument(String)
-    case requiredWith(name: String, trigger: String)
     case badArgument(name: String, reason: String)
     case unknownTool(String)
     case unknownArgument(name: String, tool: String, taken: [String])
@@ -49,9 +48,6 @@ public enum ToolError: Error, Equatable {
 
         case .missingArgument(let name):
             return "Missing required argument '\(name)'."
-
-        case .requiredWith(let name, let trigger):
-            return "Argument '\(ToolStandard.echo(name))' is required whenever '\(ToolStandard.echo(trigger))' is given."
 
         case .badArgument(let name, let reason):
             return "Argument '\(name)' is not valid: \(reason)"

@@ -77,6 +77,11 @@ public struct ReminderTools: ToolHandler {
         guard let tool = ToolCatalog.all().first(where: { $0.name == parameters.name }) else {
             throw ToolError.unknownTool(parameters.name)
         }
+        if tool.name == ToolCatalog.updateName, parameters.arguments?["calendarIdentifier"] != nil {
+            throw ToolError.badArgument(
+                name: "calendarIdentifier",
+                reason: "moving a reminder to another calendar is \(ToolCatalog.moveName), which takes expected_name")
+        }
         let taken = (tool.inputSchema.objectValue?["properties"]?.objectValue ?? [:]).keys.sorted()
         if let stray = (parameters.arguments ?? [:]).keys.sorted().first(where: { !taken.contains($0) }) {
             throw ToolError.unknownArgument(name: stray, tool: tool.name, taken: taken)
@@ -97,6 +102,7 @@ public struct ReminderTools: ToolHandler {
         case ToolCatalog.getName: return try await get(arguments)
         case ToolCatalog.createName: return try await create(arguments)
         case ToolCatalog.updateName: return try await update(arguments)
+        case ToolCatalog.moveName: return try await move(arguments)
         case ToolCatalog.deleteName: return try await delete(arguments)
         default: throw ToolError.unknownTool(parameters.name)
         }
@@ -107,11 +113,6 @@ public struct ReminderTools: ToolHandler {
         let required = schema["required"]?.arrayValue?.compactMap(\.stringValue) ?? []
         for name in required where name != "confirm" && !arguments.isGiven(name) {
             throw ToolError.missingArgument(name)
-        }
-        for (trigger, needed) in schema["dependentRequired"]?.objectValue ?? [:] where arguments.isGiven(trigger) {
-            for name in needed.arrayValue?.compactMap(\.stringValue) ?? [] where !arguments.isGiven(name) {
-                throw ToolError.requiredWith(name: name, trigger: trigger)
-            }
         }
         if required.contains("confirm"), !(try arguments.bool("confirm")) {
             throw ToolError.confirmationRequired(action: ToolCatalog.confirmationActions[tool.name] ?? tool.name)
@@ -430,16 +431,31 @@ public struct ReminderTools: ToolHandler {
             throw ToolError.reminderNotFound(identifier)
         }
         concerning(object(existing))
-        if arguments.isGiven("expected_name") {
-            try requireName(try arguments.expectedName(), is: existing.summary.title, kind: "reminder")
-        }
         guard existing.summary.calendar.allowsContentModifications else {
             throw ToolError.calendarReadOnly(title: existing.summary.calendar.title)
         }
-        if let target = changes.calendarIdentifier { try await requireWritable(target) }
         try requireDueDate(for: changes, existing: existing)
         let updated = try await store.updateReminder(calendarItemIdentifier: identifier, changes: changes)
         return ToolReply(receipt(updated, changed: changes.changedFields), objects: [object(updated)])
+    }
+
+    private func move(_ arguments: Arguments) async throws -> ToolReply {
+        let identifier = try arguments.requiredString("calendarItemIdentifier")
+        let target = try arguments.requiredString("calendarIdentifier")
+        let expected = try arguments.expectedName()
+        guard let existing = try await store.reminder(calendarItemIdentifier: identifier) else {
+            throw ToolError.reminderNotFound(identifier)
+        }
+        concerning(object(existing))
+        try requireName(expected, is: existing.summary.title, kind: "reminder")
+        guard existing.summary.calendar.allowsContentModifications else {
+            throw ToolError.calendarReadOnly(title: existing.summary.calendar.title)
+        }
+        try await requireWritable(target)
+        var changes = ReminderChanges()
+        changes.calendarIdentifier = target
+        let moved = try await store.updateReminder(calendarItemIdentifier: identifier, changes: changes)
+        return ToolReply(receipt(moved, changed: changes.changedFields), objects: [object(moved)])
     }
 
     private func delete(_ arguments: Arguments) async throws -> ToolReply {

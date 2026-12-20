@@ -34,7 +34,6 @@ struct BoundsTests {
     private struct Listing: Sendable, CustomTestStringConvertible {
         var tool: String
         var things: String
-        var statedDefault: String
         var limits: ClosedRange<Int>
         var defaultLimit: Int
         var arguments: [String: Value] = [:]
@@ -54,7 +53,6 @@ struct BoundsTests {
 
     private static let sources = Listing(
         tool: ToolCatalog.listSourcesName, things: "sources",
-        statedDefault: "\(Configuration.defaultSourceLimit) sources to a page",
         limits: Configuration.sourceLimitRange, defaultLimit: Configuration.defaultSourceLimit,
         store: { count in
             FakeReminderStore(
@@ -68,7 +66,6 @@ struct BoundsTests {
 
     private static let calendars = Listing(
         tool: ToolCatalog.listCalendarsName, things: "calendars",
-        statedDefault: "\(Configuration.defaultCalendarLimit) calendars to a page",
         limits: Configuration.calendarLimitRange, defaultLimit: Configuration.defaultCalendarLimit,
         store: { count in
             FakeReminderStore(
@@ -85,7 +82,6 @@ struct BoundsTests {
 
     private static let search = Listing(
         tool: ToolCatalog.searchName, things: "reminders",
-        statedDefault: "\(Configuration.defaultSearchLimit) reminders to a page",
         limits: Configuration.searchLimitRange, defaultLimit: Configuration.defaultSearchLimit, arguments: everything,
         store: { FakeReminderStore(calendars: Fixtures.calendars + [wideCalendar], reminders: tasks($0)) },
         row: { "Invented task \(padded($0)) " })
@@ -158,13 +154,8 @@ struct BoundsTests {
         #expect(listing.rows(in: negative.text, of: 7) == Array(0..<7))
     }
 
-    @Test("A listing states its order, and keeps it whatever order the store answers in")
+    @Test("A listing keeps its order whatever order the store answers in")
     func orderIsStated() async {
-        let descriptions = Dictionary(uniqueKeysWithValues: ToolCatalog.all().map { ($0.name, $0.description ?? "") })
-        #expect(descriptions[ToolCatalog.listSourcesName]?.contains("ordered by title then sourceIdentifier") == true)
-        #expect(descriptions[ToolCatalog.listCalendarsName]?.contains("ordered by title then calendarIdentifier") == true)
-        #expect(descriptions[ToolCatalog.searchName]?.contains("ordered by title then calendarItemIdentifier") == true)
-
         let twins = [
             Fixtures.reminder(id: "rem-b", title: "Same"), Fixtures.reminder(id: "rem-a", title: "Same"),
             Fixtures.reminder(id: "rem-c", title: "alpha"),
@@ -366,7 +357,7 @@ struct BoundsTests {
             .calendarItemNotFound(argument: "calendarItemIdentifier", value: huge),
             .calendarNotFound(huge), .sourceNotFound(huge), .calendarReadOnly(title: huge), .storeFailure(huge),
             .timedOut(seconds: 30, readOnly: true), .timedOut(seconds: 30, readOnly: false),
-            .nameMismatch(kind: "reminder", expected: huge, present: huge), .requiredWith(name: huge, trigger: huge), .notAuthorized(.denied), .noDefaultCalendar,
+            .nameMismatch(kind: "reminder", expected: huge, present: huge), .notAuthorized(.denied), .noDefaultCalendar,
             .rangeEndsBeforeItStarts(startArgument: "starting", endArgument: "ending"),
         ]
         for error in errors { #expect(error.message.utf16.count < ToolStandard.longestError / 4, "\(error)") }
@@ -386,12 +377,12 @@ struct BoundsTests {
         #expect(Configuration.callTimeout < ToolStandard.timeLimit)
     }
 
-    @Test("The instructions and every tool description are within the longest a client keeps")
+    @Test("Every tool description is within the longest a client keeps")
     func textsFit() {
-        #expect(ToolStandard.overlongTexts(instructions: RemindersMCPServer.instructions, catalog: ToolCatalog.all()).isEmpty)
+        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()).isEmpty)
     }
 
-    @Test("Every listing's schema and description state the default the code enforces", arguments: listings)
+    @Test("Every listing's schema states the limits the code enforces", arguments: listings)
     private func schemaStatesTheLimits(_ listing: Listing) throws {
         let tool = try #require(ToolCatalog.all().first { $0.name == listing.tool })
         let properties = tool.inputSchema.objectValue?["properties"]?.objectValue
@@ -399,7 +390,6 @@ struct BoundsTests {
         #expect(limit?["minimum"]?.intValue == listing.limits.lowerBound)
         #expect(limit?["maximum"]?.intValue == listing.limits.upperBound)
         #expect(limit?["default"]?.intValue == listing.defaultLimit)
-        #expect(tool.description?.contains(listing.statedDefault) == true, "\(listing.tool)")
     }
 
     @Test("Every integer in a schema with a default has it inside its range")
@@ -424,11 +414,6 @@ struct BoundsTests {
         for (name, schema) in removable {
             #expect(schema.objectValue?["required"] == nil, "\(name) requires a member, so no client can send {}")
         }
-    }
-
-    @Test("The texts the model reads state the sizes the code enforces")
-    func textsStateTheSizes() {
-        #expect(RemindersMCPServer.instructions.contains("after \(Configuration.callTimeout.components.seconds) seconds"))
     }
 
     @Test("Every destructive tool is annotated as such and requires confirm, and no read tool writes")

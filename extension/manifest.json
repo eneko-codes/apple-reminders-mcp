@@ -4,7 +4,7 @@
   "display_name": "Apple Reminders",
   "version": "1.0.0",
   "description": "Read and manage macOS Reminders through EventKit: sources, calendars, reminders, alarms, location alarms and recurrence, with EventKit's own names",
-  "long_description": "A local MCP server written in Swift that gives Claude access to the Reminders app on this Mac through EventKit, Apple's calendar and reminder framework.\n\nThere is no network, no account and no API key. iCloud is only the sync engine that fills the local reminder store. The gate is macOS privacy consent: the first tool that reads reminders makes macOS ask, and the grant appears under System Settings → Privacy & Security → Reminders.\n\nEvery name is EventKit's: EKReminder's title, notes, url, location, timeZone, startDateComponents, dueDateComponents, priority, isCompleted, completionDate, alarms and recurrenceRules. Reminders are found with EventKit's three predicates (all, incomplete by due date, completed by completion date). A reminder is completed, reopened and moved to another calendar by updating it. Alarms are time alarms or location alarms (enter or leave a place); recurrence rules are EKRecurrenceRule. Reminder calendars (what Reminders.app calls lists) and their sources can be listed, created, renamed, recoloured and deleted, and asking the accounts to synchronise is a tool of its own. Each identifier is shown beside the title a person knows.\n\nReads, writes and deletes are separate tools, so each has its own allow/ask/prohibit switch. Deleting a reminder or a calendar is permanent and requires confirm=true and expected_name, the title it has now; moving a reminder to another calendar requires expected_name too. A mismatch changes nothing.\n\nListings come in pages and say, before the data, how many exist and how to ask for the next page; a long reminder is read through a window of characters. A number outside its range is moved to the nearest allowed one and the result says so, and an argument a tool does not list is refused. A day or a time that does not exist is refused, never moved. A call that has not finished after 30 seconds is abandoned and answered with an error.\n\nEventKit has no attachments, sections, subtasks, tags, flags, list groups or icons for reminders, so none can be read or set here.\n\nEvery call is logged, reads included, to ~/Library/Logs/codes.eneko.mcp/apple-reminders-mcp-<date>.jsonl, readable by your account only and kept for 90 days. A line holds the tool, the titles and identifiers of what it touched, the outcome and the duration, never the text of a reminder or a search.\n\nNot affiliated with or endorsed by Apple Inc.",
+  "long_description": "A local MCP server written in Swift that gives Claude access to the Reminders app on this Mac through EventKit, Apple's calendar and reminder framework.\n\nThere is no network, no account and no API key. iCloud is only the sync engine that fills the local reminder store. The gate is macOS privacy consent: the first tool that reads reminders makes macOS ask, and the grant appears under System Settings → Privacy & Security → Reminders.\n\nEvery name is EventKit's: EKReminder's title, notes, url, location, timeZone, startDateComponents, dueDateComponents, priority, isCompleted, completionDate, alarms and recurrenceRules. Reminders are found with EventKit's three predicates (all, incomplete by due date, completed by completion date). A reminder is completed or reopened by updating it and moved to another calendar by its own tool. Alarms are time alarms or location alarms (enter or leave a place); recurrence rules are EKRecurrenceRule. Reminder calendars (what Reminders.app calls lists) and their sources can be listed, created, renamed, recoloured and deleted, and asking the accounts to synchronise is a tool of its own. Each identifier is shown beside the title a person knows.\n\nReads, writes and deletes are separate tools, so each has its own allow/ask/prohibit switch. Deleting a reminder or a calendar is permanent and requires confirm=true and expected_name, the title it has now; moving a reminder to another calendar is a tool of its own and requires expected_name too. A mismatch changes nothing.\n\nListings come in pages and say, before the data, how many exist and how to ask for the next page; a long reminder is read through a window of characters. A number outside its range is moved to the nearest allowed one and the result says so, and an argument a tool does not list is refused. A day or a time that does not exist is refused, never moved. A call that has not finished after 30 seconds is abandoned and answered with an error.\n\nEventKit has no attachments, sections, subtasks, tags, flags, list groups or icons for reminders, so none can be read or set here.\n\nEvery call is logged, reads included, to ~/Library/Logs/codes.eneko.mcp/apple-reminders-mcp-<date>.jsonl, readable by your account only and kept for 90 days. A line holds the tool, the titles and identifiers of what it touched, the outcome and the duration, never the text of a reminder or a search.\n\nNot affiliated with or endorsed by Apple Inc.",
   "author": {
     "name": "eneko-codes",
     "url": "https://github.com/eneko-codes"
@@ -36,51 +36,55 @@
   "tools": [
     {
       "name": "reminders_status",
-      "description": "Checks whether this server may reach Reminders, without asking macOS. Reads nothing."
+      "description": "Reports whether this server may read and write Reminders."
     },
     {
       "name": "reminders_list_sources",
-      "description": "Lists every EKSource, the accounts that hold calendars, delegated ones included."
+      "description": "Lists the accounts that hold reminder calendars."
     },
     {
       "name": "reminders_refresh_sources",
-      "description": "Starts a synchronisation: asks every account that holds calendars to pull new data from its server, with EKEventStore.refreshSourcesIfNecessary. EventKit decides whether one is necessary, and it finishes after the call returns, so reminders and calendars read afterwards can differ from those read before. The call itself creates, changes and deletes nothing."
+      "description": "Asks every account that holds reminder calendars to synchronise with its server."
     },
     {
       "name": "reminders_list_calendars",
-      "description": "Lists every EKCalendar that holds reminders, what Reminders.app calls a list."
+      "description": "Lists the calendars that hold reminders, which Reminders calls lists."
     },
     {
       "name": "reminders_create_calendar",
-      "description": "Creates a calendar for reminders in a source, with EKCalendar(for: .reminder) and EKEventStore.saveCalendar. A calendar's source is fixed at creation, and some sources do not allow calendars to be added: EventKit refuses then. The account syncs the new calendar to every device; reminders_delete_calendar undoes it."
+      "description": "Creates a reminder calendar in a source."
     },
     {
       "name": "reminders_update_calendar",
-      "description": "Changes a calendar's title or color, with EKEventStore.saveCalendar. EventKit refuses a calendar that isImmutable. The previous values are overwritten and this server cannot restore them; the account syncs the change to every device."
+      "description": "Changes the title or color of a reminder calendar."
     },
     {
       "name": "reminders_delete_calendar",
-      "description": "Permanently removes a calendar and every reminder in it, with EKEventStore.removeCalendar. It cannot be undone, and the account syncs the removal to every device. EventKit refuses a calendar that isImmutable, and some sources do not allow calendars to be removed. A calendar whose allowedEntityTypes holds event as well as reminder is a mixed one: without access to Calendar EventKit removes only its reminders and keeps the calendar, and the result says so."
+      "description": "Permanently deletes a reminder calendar and every reminder in it."
     },
     {
       "name": "reminders_search_reminders",
-      "description": "Finds reminders with one of EventKit's three predicates: predicateForReminders (every reminder), predicateForIncompleteReminders (those not completed, filtered by due date) and predicateForCompletedReminders (those completed, filtered by completion date). A recurring reminder is read as its first incomplete occurrence."
+      "description": "Searches reminders by predicate, date range, calendar and text."
     },
     {
       "name": "reminders_get_reminder",
-      "description": "Reads one EKReminder by calendarItemIdentifier, or by calendarItemExternalIdentifier, the server's own identifier, which is the same on every device. For a recurring set it reads the first incomplete reminder."
+      "description": "Reads one reminder with all its properties."
     },
     {
       "name": "reminders_create_reminder",
-      "description": "Saves a new EKReminder, repeating when it has recurrenceRules, which need a dueDateComponents. Date components without hour and minute make a whole-day reminder. Some sources refuse a location or a proximity alarm. The account syncs it to every device; reminders_delete_reminder undoes it."
+      "description": "Creates a reminder, with alarms and recurrence if given."
     },
     {
       "name": "reminders_update_reminder",
-      "description": "Changes properties of one EKReminder and saves it, completed or not. A property left out stays as it is. isCompleted completes or reopens it, and calendarIdentifier moves it to another calendar. A recurring reminder needs a dueDateComponents. The previous values are overwritten and this server cannot restore them; the account syncs the change to every device."
+      "description": "Changes properties of one reminder, including completing or reopening it."
     },
     {
       "name": "reminders_delete_reminder",
-      "description": "Permanently removes one EKReminder, completed or not. EventKit has no span for reminders, so a repeating reminder is removed whole, with its recurrence. It cannot be undone, the account syncs the removal to every device, and nothing can read the reminder afterwards."
+      "description": "Permanently deletes one reminder."
+    },
+    {
+      "name": "reminders_move_reminder",
+      "description": "Moves one reminder to another calendar."
     }
   ],
   "compatibility": {

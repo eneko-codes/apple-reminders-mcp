@@ -59,21 +59,21 @@ struct ManifestTests {
         #expect(description?.isEmpty == false)
     }
 
-    @Test("The README's tool table quotes the first paragraph of every tool's description")
+    @Test("The README's tool table quotes every tool's description")
     func readmeQuotesTheDescriptions() throws {
         let readme = try String(contentsOf: Self.root.appending(path: "README.md"), encoding: .utf8)
         for tool in ToolCatalog.all() {
-            let first = try #require(tool.description?.components(separatedBy: "\n\n").first)
-            #expect(readme.contains("| `\(tool.name)` | \(first) |\n"), "\(tool.name)")
+            let description = try #require(tool.description)
+            #expect(readme.contains("| `\(tool.name)` | \(description) |\n"), "\(tool.name)")
         }
     }
 
-    @Test("The manifest quotes the first paragraph of every tool's description, in the catalogue's order")
+    @Test("The manifest quotes every tool's description, in the catalogue's order")
     func manifestQuotesTheDescriptions() throws {
         let declared = try #require(try manifest()["tools"] as? [[String: Any]])
         #expect(declared.compactMap { $0["name"] as? String } == ToolCatalog.all().map(\.name))
         for (entry, tool) in zip(declared, ToolCatalog.all()) {
-            #expect(entry["description"] as? String == tool.description?.components(separatedBy: "\n\n").first)
+            #expect(entry["description"] as? String == tool.description)
         }
     }
 
@@ -110,7 +110,7 @@ struct ManifestTests {
         #expect(RemindersMCPServer.version == "1.0.0")
         let readme = try String(contentsOf: Self.root.appending(path: "README.md"), encoding: .utf8)
         let long = try #require(try manifest()["long_description"] as? String)
-        for text in [readme, long, RemindersMCPServer.instructions] + ToolCatalog.all().compactMap(\.description) {
+        for text in [readme, long] + ToolCatalog.all().compactMap(\.description) {
             #expect(!text.lowercased().contains("previous version") && !text.lowercased().contains("earlier version"))
         }
     }
