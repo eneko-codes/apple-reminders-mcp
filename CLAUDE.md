@@ -22,7 +22,7 @@ Sizes are constants in `Configuration`; schemas and `reminders_status` quote the
 
 Date components are Gregorian and validated: `Arguments.dateComponents` refuses a day or a time that does not exist (`DateParsing.exists`) before `NSDateComponents` is built, because EventKit raises an Objective-C exception for a non-Gregorian calendar and a nonexistent date is silently moved.
 
-A reminder's object name in results and in the log is its title, and `expected_name` is that title. Arguments are checked before access is asked for: unknown arguments, required ones, `confirm` and `dependentRequired` in `requireDeclared`, so a refused call never raises the consent dialog.
+A reminder's object name in results and in the log is its title, and `expected_name` is that title. Arguments are checked before access is asked for: unknown arguments in `run`, then required ones and `confirm` in `requireDeclared`, so a refused call never raises the consent dialog.
 
 `Arguments` (alarms, recurrence rules, colours), `EventKitNames`, `DateParsing` and the alarm, recurrence and structured-location code of `SystemReminderStore` are copies of `apple-calendar-mcp`'s; a fix in one belongs in the other.
 
